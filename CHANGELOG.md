@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this pr
 
 ## [Unreleased]
 
+### Fixed
+- `write_blosc` now preserves the supplied order of `cluster_ids` so labels and spike counts refer to the correct units (#3).
+  For older shards written with unsorted IDs, use the original label-to-ID mapping or rebuild from source data.
+  The stored arrays alone cannot recover the original order.
+
 ## [0.1.0] - 2026-08-27
 
 ### Added

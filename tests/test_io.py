@@ -26,6 +26,8 @@ def test_blosc_round_trip_with_labels(tmp_path):
     write_blosc(tmp_path / "train", times_seconds=times, labels=labels, quantization_us=100)
     out = read_blosc(tmp_path / "train")
     np.testing.assert_array_equal(out["labels"], labels)
+    assert "cluster_ids" not in out
+    assert "cluster_spike_counts" not in out
 
 
 def test_blosc_layout_is_directory_of_blosc_files_plus_meta(tmp_path):
@@ -41,11 +43,36 @@ def test_blosc_cluster_ids_written_and_recovered(tmp_path):
     cluster_ids = np.arange(100, 100 + n_units, dtype=np.int32)  # arbitrary original IDs
     write_blosc(tmp_path / "train", times_seconds=times, labels=labels, cluster_ids=cluster_ids, quantization_us=100)
     out = read_blosc(tmp_path / "train")
-    np.testing.assert_array_equal(out["cluster_ids"], np.sort(cluster_ids))
+    np.testing.assert_array_equal(out["cluster_ids"], cluster_ids)
     assert out["cluster_spike_counts"].sum() == times.size
     files = {p.name for p in (tmp_path / "train").iterdir()}
     assert "cluster_ids.blosc" in files
     assert "cluster_spike_counts.blosc" in files
+
+
+@pytest.mark.parametrize(
+    "ids, labels, counts",
+    [
+        ([3, 7], [0, 0, 0, 1], [3, 1]),
+        ([7, 3], [0, 0, 0, 1], [3, 1]),
+        ([901, 3, 57], [2, 0, 1, 0], [2, 1, 1]),
+        ([901, 3, 57], [1, 0, 1, 1], [1, 3, 0]),
+        ([901, 3, 57], [], [0, 0, 0]),
+    ],
+)
+def test_blosc_preserves_cluster_mapping(tmp_path, ids, labels, counts):
+    times = np.arange(len(labels)) * 0.001037
+    cluster_ids = np.array(ids)
+    labels = np.array(labels, dtype=np.int32)
+    expected_ids = cluster_ids[labels]
+
+    write_blosc(tmp_path / "train", times_seconds=times, labels=labels, cluster_ids=cluster_ids, quantization_us=100)
+    out = read_blosc(tmp_path / "train")
+
+    np.testing.assert_array_equal(out["cluster_ids"][out["labels"]], expected_ids)
+    np.testing.assert_array_equal(out["cluster_ids"], ids)
+    np.testing.assert_array_equal(out["cluster_spike_counts"], counts)
+    np.testing.assert_allclose(out["times"], times, rtol=0, atol=50e-6 + 1e-12)
 
 
 def test_blosc_extra_meta_is_preserved(tmp_path):
