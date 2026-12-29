@@ -29,9 +29,8 @@ def _build_arrays(
             raise ValueError(f"labels length {labels.shape[0]} does not match times length {deltas.shape[0]}")
         arrays["spike_clusters"] = labels
     if has_cluster_ids:
-        sorted_ids = np.sort(cluster_ids).astype(np.int32)
-        arrays["cluster_ids"] = sorted_ids
-        arrays["cluster_spike_counts"] = np.bincount(labels, minlength=len(sorted_ids)).astype(np.int32)
+        arrays["cluster_ids"] = np.asarray(cluster_ids, dtype=np.int32)
+        arrays["cluster_spike_counts"] = np.bincount(labels, minlength=len(cluster_ids)).astype(np.int32)
     meta = {
         "format": FORMAT_VERSION,
         "n_events": int(deltas.size),
@@ -83,7 +82,8 @@ def write_blosc(
         Original cluster IDs (e.g. kilosort integers), length N.  When provided
         alongside ``labels``, also writes ``cluster_ids`` and
         ``cluster_spike_counts`` arrays so that label *i* maps to
-        ``cluster_ids[i]``.  Requires ``labels`` to be set.
+        ``cluster_ids[i]``.  IDs are stored in the supplied order.  Requires
+        ``labels`` to be set.
     quantization_us : int
         Tick size in microseconds.
     extra_meta : dict, optional
